@@ -122,9 +122,9 @@ Os pacotes Java ficam sob `com.ryansouzas.amazon_promo_bot`.
 | `src/main/java/.../service/exceptions/` | `InvalidProductException`, `ProductExistsException` e `ResourceNotFoundException`. |
 | `src/main/java/.../source/` | Contrato e implementação da fonte de produtos. |
 | `src/main/java/.../validation/` | `ProductValidator`. |
-| `src/main/resources/application.properties` | Nome da aplicação e perfil ativo (padrão `test`). |
+| `src/main/resources/application.properties` | Nome da aplicação, perfil ativo (sem padrão), credenciais HTTP Basic e propriedades do Telegram. |
 | `src/main/resources/application-dev.properties` | Conexão com PostgreSQL e configuração do Hibernate. |
-| `src/main/resources/application-test.properties` | Conexão com H2, console H2 e propriedades do Telegram. |
+| `src/main/resources/application-test.properties` | Conexão com H2 e console H2. |
 | `src/test/java/.../service/` | Testes dos serviços. |
 | `src/test/java/.../validation/` | Teste do validador. |
 | `src/test/java/.../AmazonPromoBotApplicationTests.java` | Teste de carregamento do contexto Spring. |
@@ -286,29 +286,32 @@ O Maven Wrapper está incluído no projeto. Não é necessário instalar Maven s
 
 ### Perfis
 
-A propriedade `spring.profiles.active=${APP_PROFILE:test}`, em `application.properties`, define o perfil ativo.
+A propriedade `spring.profiles.active=${APP_PROFILE:}`, em `application.properties`, define o perfil ativo. Não há perfil padrão: defina `APP_PROFILE` explicitamente.
+
+Sem perfil, `application.properties` exige `DB_URL` (`spring.datasource.url=${DB_URL}`). Se ela não estiver definida, a aplicação não sobe (`'url' must start with "jdbc"`), em vez de cair silenciosamente em um H2 em memória.
 
 | Perfil | Banco de dados | Como ativar | Observações |
 | --- | --- | --- | --- |
-| `test` (padrão) | H2 em memória (`jdbc:h2:mem:testdb`) | Não é preciso definir nada, ou `APP_PROFILE=test`. | Console H2 em `/h2-console`. Os dados são perdidos ao reiniciar. Lê as variáveis do Telegram. |
-| `dev` | PostgreSQL | `APP_PROFILE=dev` | `spring.jpa.hibernate.ddl-auto=update`. Não define as propriedades do Telegram (ver [Limitações atuais](#limitações-atuais)). |
+| `test` | H2 em memória (`jdbc:h2:mem:testdb`) | `APP_PROFILE=test` | Console H2 em `/h2-console`. Os dados são perdidos ao reiniciar. Usa credenciais HTTP Basic padrão (`test-user`/`test-password`) se `APP_USER`/`APP_PASSWORD` não forem definidas. |
+| `dev` | PostgreSQL | `APP_PROFILE=dev` | `spring.jpa.hibernate.ddl-auto=update`. |
 
 ### Variáveis de ambiente
 
 | Variável | Perfil | Valor padrão | Uso |
 | --- | --- | --- | --- |
-| `APP_PROFILE` | Todos | `test` | Perfil ativo. |
-| `TELEGRAM_BOT_TOKEN` | `test` | Sem padrão | Token do bot, usado em `telegram.bot.token`. |
-| `TELEGRAM_CHAT_ID` | `test` | Sem padrão | Chat de destino, usado em `telegram.bot.chat-id`. |
+| `APP_PROFILE` | Todos | Sem padrão | Perfil ativo (`test` ou `dev`). |
+| `TELEGRAM_BOT_TOKEN` | Todos | Sem padrão | Token do bot, usado em `telegram.bot.token`. |
+| `TELEGRAM_CHAT_ID` | Todos | Sem padrão | Chat de destino, usado em `telegram.bot.chat-id`. |
 | `DB_URL` | `dev` | `jdbc:postgresql://localhost:5432/amazon_promo_bot` | URL JDBC do PostgreSQL. |
 | `DB_USERNAME` | `dev` | `postgres` | Usuário do banco. |
 | `DB_PASSWORD` | `dev` | Sem padrão (obrigatória) | Senha do banco. |
 
-As variáveis do Telegram são referenciadas somente em `application-test.properties`. Já as de banco são referenciadas somente em `application-dev.properties`. `application.properties` define apenas o nome da aplicação e o perfil ativo.
+As variáveis de banco são referenciadas somente em `application-dev.properties`. `application.properties` define o nome da aplicação, o perfil ativo, a exigência de `DB_URL` quando nenhum perfil define o banco, as credenciais HTTP Basic e as propriedades do Telegram, válidas para todos os perfis.
 
 No PowerShell, na pasta raiz do projeto, para o perfil `test`:
 
 ```powershell
+$env:APP_PROFILE = "test"
 $env:TELEGRAM_BOT_TOKEN = "SEU_TOKEN_DO_BOT"
 $env:TELEGRAM_CHAT_ID = "SEU_CHAT_ID"
 ```
@@ -316,6 +319,7 @@ $env:TELEGRAM_CHAT_ID = "SEU_CHAT_ID"
 No Linux/macOS, para o perfil `test`:
 
 ```bash
+export APP_PROFILE="test"
 export TELEGRAM_BOT_TOKEN="SEU_TOKEN_DO_BOT"
 export TELEGRAM_CHAT_ID="SEU_CHAT_ID"
 ```
@@ -598,7 +602,6 @@ A tabela acima descreve os testes presentes no código. Ela não representa um r
 - **Respostas 429 do Telegram não são tratadas:** não há leitura de `retry_after` nem nova tentativa específica para limitação de taxa. Qualquer falha HTTP é tratada como falha genérica de envio.
 - **`InvalidProductException` retorna 409:** violações de validação nos endpoints de produto respondem `409 Conflict`, e não `400` ou `422`.
 - **Valores em formato `BigDecimal`:** as mensagens exibem valores como `R$ 200.00`, com ponto decimal e sem formatação monetária brasileira (`R$ 200,00`).
-- **Propriedades do Telegram ausentes no perfil `dev`:** `application.properties` e `application-dev.properties` não definem `telegram.bot.token` nem `telegram.bot.chat-id`. Ao usar o perfil `dev`, o `TelegramService` não recebe token nem chat de destino pela configuração. Para publicar nesse perfil, é preciso acrescentar essas propriedades.
 - **Esquema gerenciado pelo Hibernate:** o perfil `dev` usa `spring.jpa.hibernate.ddl-auto=update`. Não há Flyway nem outra ferramenta de migração.
 - **Limite de desconto fixo no código:** o mínimo de 15% exige alterar `MIN_DISCOUNT` e recompilar.
 
