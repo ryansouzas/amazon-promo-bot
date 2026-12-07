@@ -18,7 +18,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.ryansouzas.amazon_promo_bot.exceptions.TelegramIntegrationException;
-import com.ryansouzas.amazon_promo_bot.service.exceptions.PublicationInProgressException;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -507,8 +506,8 @@ class PromotionServiceTest {
 
             assertTrue(firstRunStarted.await(5, TimeUnit.SECONDS));
 
-            assertThrows(PublicationInProgressException.class,
-                    () -> promotionService.publishPromotions());
+            assertEquals(PublicationResult.SKIPPED_ALREADY_RUNNING,
+                    promotionService.publishPromotions());
 
             releaseFirstRun.countDown();
             firstRun.get(5, TimeUnit.SECONDS);
