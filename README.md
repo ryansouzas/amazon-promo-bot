@@ -95,7 +95,7 @@ Os controllers delegam para os serviços. `PromotionService` coordena o fluxo de
 | `TelegramService` | Montar e executar a requisição HTTP para o Telegram. |
 | `ResourceExceptionHandler` | Converter exceções de cadastro em respostas HTTP com corpo `StandardError`. |
 | `ProductRepository`, `PriceHistoryRepository`, `PromotionRepository` | Acesso ao banco por meio de Spring Data JPA. |
-| `TelegramProperties` | Representar as propriedades `telegram.bot.token` e `telegram.bot.chat-id`. |
+| `TelegramProperties` | Representar e validar (`@NotBlank`) as propriedades `telegram.bot.token` e `telegram.bot.chat-id`. |
 | `TelegramConfig` | Habilitar o registro de `TelegramProperties`. |
 | `TelegramMessageRequest` | Representar o JSON enviado ao Telegram. |
 | `InvalidProductException` | Sinalizar violação das regras de validação. |
@@ -300,8 +300,8 @@ Sem perfil, `application.properties` exige `DB_URL` (`spring.datasource.url=${DB
 | Variável | Perfil | Valor padrão | Uso |
 | --- | --- | --- | --- |
 | `APP_PROFILE` | Todos | Sem padrão | Perfil ativo (`test` ou `dev`). |
-| `TELEGRAM_BOT_TOKEN` | Todos | Sem padrão | Token do bot, usado em `telegram.bot.token`. |
-| `TELEGRAM_CHAT_ID` | Todos | Sem padrão | Chat de destino, usado em `telegram.bot.chat-id`. |
+| `TELEGRAM_BOT_TOKEN` | Todos | Sem padrão (obrigatória: a aplicação não sobe sem ela) | Token do bot, usado em `telegram.bot.token`. |
+| `TELEGRAM_CHAT_ID` | Todos | Sem padrão (obrigatória: a aplicação não sobe sem ela) | Chat de destino, usado em `telegram.bot.chat-id`. |
 | `DB_URL` | `dev` | `jdbc:postgresql://localhost:5432/amazon_promo_bot` | URL JDBC do PostgreSQL. |
 | `DB_USERNAME` | `dev` | `postgres` | Usuário do banco. |
 | `DB_PASSWORD` | `dev` | Sem padrão (obrigatória) | Senha do banco. |
@@ -554,26 +554,25 @@ A suíte separa as regras de negócio das dependências externas. Mockito simula
 | `PromotionServiceTest` | Fluxo de publicação, produtos inválidos e sem desconto, lista vazia e regras de deduplicação por preço e intervalo de 24 horas. |
 | `PromotionPublisherTest` | Solicitação de envio, texto completo da mensagem e propagação de exceção do Telegram. |
 | `TelegramServiceTest` | Requisição POST, `chat_id` e texto enviados, e conversão de resposta HTTP 400 em exceção de integração. |
-| `AmazonPromoBotApplicationTests` | Carregamento do contexto Spring com `@SpringBootTest`. |
+| `TelegramPropertiesTest` | Falha de inicialização sem token ou com chat vazio, e leitura das propriedades quando ambas estão definidas. |
+| `AmazonPromoBotApplicationTests` | Carregamento do contexto Spring com `@SpringBootTest`, no perfil `test` e com valores fictícios do Telegram. |
 
 Não há testes dedicados para `PromotionController` nem para `ProductController`. A suíte também não contém teste específico para a continuidade do lote após `TelegramIntegrationException` em `PromotionServiceTest`, embora o código preveja esse comportamento. O projeto não configura JaCoCo ou outra ferramenta de cobertura.
 
 ### Executar a suíte
 
-Para testar sem usar credenciais reais, podem ser usados valores fictícios. O teste de contexto não aciona a publicação e os testes do cliente HTTP simulam a comunicação.
+Não é preciso definir variáveis de ambiente. Os testes informam valores fictícios do Telegram e das credenciais HTTP Basic, o teste de contexto não aciona a publicação e os testes do cliente HTTP simulam a comunicação.
 
 Windows PowerShell:
 
 ```powershell
-$env:TELEGRAM_BOT_TOKEN = "test-token"
-$env:TELEGRAM_CHAT_ID = "-123"
 .\mvnw.cmd test
 ```
 
 Linux/macOS:
 
 ```bash
-TELEGRAM_BOT_TOKEN="test-token" TELEGRAM_CHAT_ID="-123" ./mvnw test
+./mvnw test
 ```
 
 ### Executar uma classe específica
