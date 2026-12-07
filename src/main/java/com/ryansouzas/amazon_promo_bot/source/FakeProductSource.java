@@ -1,12 +1,14 @@
 package com.ryansouzas.amazon_promo_bot.source;
 
 import com.ryansouzas.amazon_promo_bot.dto.ProductDTO;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 @Component
+@ConditionalOnProperty(name = "app.source.type", havingValue = "fake")
 public class FakeProductSource implements ProductSource{
 
     @Override
