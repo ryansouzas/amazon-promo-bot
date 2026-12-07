@@ -4,7 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+		"telegram.bot.token=test-token",
+		"telegram.bot.chat-id=-123"
+})
 @ActiveProfiles("test")
 class AmazonPromoBotApplicationTests {
 
