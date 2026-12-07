@@ -286,29 +286,32 @@ O Maven Wrapper está incluído no projeto. Não é necessário instalar Maven s
 
 ### Perfis
 
-A propriedade `spring.profiles.active=${APP_PROFILE:test}`, em `application.properties`, define o perfil ativo.
+A propriedade `spring.profiles.active=${APP_PROFILE:}`, em `application.properties`, define o perfil ativo. Não há perfil padrão: defina `APP_PROFILE` explicitamente.
+
+Sem perfil, `application.properties` exige `DB_URL` (`spring.datasource.url=${DB_URL}`). Se ela não estiver definida, a aplicação não sobe (`'url' must start with "jdbc"`), em vez de cair silenciosamente em um H2 em memória.
 
 | Perfil | Banco de dados | Como ativar | Observações |
 | --- | --- | --- | --- |
-| `test` (padrão) | H2 em memória (`jdbc:h2:mem:testdb`) | Não é preciso definir nada, ou `APP_PROFILE=test`. | Console H2 em `/h2-console`. Os dados são perdidos ao reiniciar. Lê as variáveis do Telegram. |
+| `test` | H2 em memória (`jdbc:h2:mem:testdb`) | `APP_PROFILE=test` | Console H2 em `/h2-console`. Os dados são perdidos ao reiniciar. Lê as variáveis do Telegram. Usa credenciais HTTP Basic padrão (`test-user`/`test-password`) se `APP_USER`/`APP_PASSWORD` não forem definidas. |
 | `dev` | PostgreSQL | `APP_PROFILE=dev` | `spring.jpa.hibernate.ddl-auto=update`. Não define as propriedades do Telegram (ver [Limitações atuais](#limitações-atuais)). |
 
 ### Variáveis de ambiente
 
 | Variável | Perfil | Valor padrão | Uso |
 | --- | --- | --- | --- |
-| `APP_PROFILE` | Todos | `test` | Perfil ativo. |
+| `APP_PROFILE` | Todos | Sem padrão | Perfil ativo (`test` ou `dev`). |
 | `TELEGRAM_BOT_TOKEN` | `test` | Sem padrão | Token do bot, usado em `telegram.bot.token`. |
 | `TELEGRAM_CHAT_ID` | `test` | Sem padrão | Chat de destino, usado em `telegram.bot.chat-id`. |
 | `DB_URL` | `dev` | `jdbc:postgresql://localhost:5432/amazon_promo_bot` | URL JDBC do PostgreSQL. |
 | `DB_USERNAME` | `dev` | `postgres` | Usuário do banco. |
 | `DB_PASSWORD` | `dev` | Sem padrão (obrigatória) | Senha do banco. |
 
-As variáveis do Telegram são referenciadas somente em `application-test.properties`. Já as de banco são referenciadas somente em `application-dev.properties`. `application.properties` define apenas o nome da aplicação e o perfil ativo.
+As variáveis do Telegram são referenciadas somente em `application-test.properties`. Já as de banco são referenciadas somente em `application-dev.properties`. `application.properties` define o nome da aplicação, o perfil ativo, a exigência de `DB_URL` quando nenhum perfil define o banco e as credenciais HTTP Basic.
 
 No PowerShell, na pasta raiz do projeto, para o perfil `test`:
 
 ```powershell
+$env:APP_PROFILE = "test"
 $env:TELEGRAM_BOT_TOKEN = "SEU_TOKEN_DO_BOT"
 $env:TELEGRAM_CHAT_ID = "SEU_CHAT_ID"
 ```
@@ -316,6 +319,7 @@ $env:TELEGRAM_CHAT_ID = "SEU_CHAT_ID"
 No Linux/macOS, para o perfil `test`:
 
 ```bash
+export APP_PROFILE="test"
 export TELEGRAM_BOT_TOKEN="SEU_TOKEN_DO_BOT"
 export TELEGRAM_CHAT_ID="SEU_CHAT_ID"
 ```
