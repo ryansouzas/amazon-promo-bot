@@ -37,7 +37,7 @@ Nesta etapa, a aplicação demonstra o processamento de ofertas com dados contro
 | --- | --- |
 | Acionamento por HTTP | Executa o processamento por meio de `POST /promotions/test`, de forma síncrona. |
 | Cadastro de produtos | Expõe `GET`, `POST` e `PUT` em `/products` para consultar e manter produtos. |
-| Fonte de produtos | Carrega uma lista fixa de três produtos por meio de `FakeProductSource`. |
+| Fonte de produtos | Carrega uma lista fixa de três produtos por meio de `FakeProductSource`, ativada somente com `app.source.type=fake`. |
 | Validação de produtos | Verifica identificação, nome, preços e URL antes de sincronizar ou avaliar a oferta. |
 | Sincronização do cadastro | `ProductService.syncProduct` cria o produto se ele não existir e atualiza seus dados se existir. |
 | Histórico de preços | Grava uma linha em `price_history` na criação do produto e sempre que o preço original ou o preço atual muda. |
@@ -85,7 +85,7 @@ Os controllers delegam para os serviços. `PromotionService` coordena o fluxo de
 | `PromotionController` | Disponibilizar o endpoint `POST /promotions/test`, que inicia o processamento. |
 | `ProductController` | Disponibilizar os endpoints de consulta, criação e atualização de produtos. |
 | `ProductSource` | Definir o contrato de obtenção da lista de produtos. |
-| `FakeProductSource` | Fornecer os produtos fictícios da demonstração. |
+| `FakeProductSource` | Fornecer os produtos fictícios da demonstração. Só é registrado quando `app.source.type=fake` (`@ConditionalOnProperty`). |
 | `ProductValidator` | Garantir que o produto atenda às regras de validade. |
 | `ProductService` | Criar, atualizar e sincronizar produtos e registrar o histórico de preços. |
 | `ProductMapper` | Converter entre `ProductDTO` e a entidade `Product`. |
@@ -292,7 +292,7 @@ Sem perfil, `application.properties` exige `DB_URL` (`spring.datasource.url=${DB
 
 | Perfil | Banco de dados | Como ativar | Observações |
 | --- | --- | --- | --- |
-| `test` | H2 em memória (`jdbc:h2:mem:testdb`) | `APP_PROFILE=test` | Console H2 em `/h2-console`. Os dados são perdidos ao reiniciar. Usa credenciais HTTP Basic padrão (`test-user`/`test-password`) se `APP_USER`/`APP_PASSWORD` não forem definidas. |
+| `test` | H2 em memória (`jdbc:h2:mem:testdb`) | `APP_PROFILE=test` | Console H2 em `/h2-console`. Os dados são perdidos ao reiniciar. Usa credenciais HTTP Basic padrão (`test-user`/`test-password`) se `APP_USER`/`APP_PASSWORD` não forem definidas. Usa sempre a fonte fictícia (`app.source.type=fake`). |
 | `dev` | PostgreSQL | `APP_PROFILE=dev` | `spring.jpa.hibernate.ddl-auto=update`. |
 
 ### Variáveis de ambiente
@@ -302,11 +302,14 @@ Sem perfil, `application.properties` exige `DB_URL` (`spring.datasource.url=${DB
 | `APP_PROFILE` | Todos | Sem padrão | Perfil ativo (`test` ou `dev`). |
 | `TELEGRAM_BOT_TOKEN` | Todos | Sem padrão (obrigatória: a aplicação não sobe sem ela) | Token do bot, usado em `telegram.bot.token`. |
 | `TELEGRAM_CHAT_ID` | Todos | Sem padrão (obrigatória: a aplicação não sobe sem ela) | Chat de destino, usado em `telegram.bot.chat-id`. |
+| `APP_SOURCE_TYPE` | `dev` | Sem padrão (obrigatória: a aplicação não sobe sem ela). No perfil `test`, já é `fake` | Fonte de produtos, usada em `app.source.type`. Hoje o único valor aceito é `fake`. |
 | `DB_URL` | `dev` | `jdbc:postgresql://localhost:5432/amazon_promo_bot` | URL JDBC do PostgreSQL. |
 | `DB_USERNAME` | `dev` | `postgres` | Usuário do banco. |
 | `DB_PASSWORD` | `dev` | Sem padrão (obrigatória) | Senha do banco. |
 
-As variáveis de banco são referenciadas somente em `application-dev.properties`. `application.properties` define o nome da aplicação, o perfil ativo, a exigência de `DB_URL` quando nenhum perfil define o banco, as credenciais HTTP Basic e as propriedades do Telegram, válidas para todos os perfis.
+As variáveis de banco são referenciadas somente em `application-dev.properties`. `application.properties` define o nome da aplicação, o perfil ativo, a exigência de `DB_URL` quando nenhum perfil define o banco, as credenciais HTTP Basic, as propriedades do Telegram e a fonte de produtos (`app.source.type`), válidas para todos os perfis.
+
+Com um valor de `APP_SOURCE_TYPE` sem implementação correspondente (por exemplo, `real`), nenhuma `ProductSource` é registrada e a aplicação não sobe (`PromotionService required a bean of type 'ProductSource' that could not be found`).
 
 No PowerShell, na pasta raiz do projeto, para o perfil `test`:
 
@@ -328,6 +331,7 @@ Para o perfil `dev`, no PowerShell:
 
 ```powershell
 $env:APP_PROFILE = "dev"
+$env:APP_SOURCE_TYPE = "fake"
 $env:DB_PASSWORD = "SUA_SENHA"
 ```
 
@@ -335,6 +339,7 @@ Para o perfil `dev`, no Linux/macOS:
 
 ```bash
 export APP_PROFILE="dev"
+export APP_SOURCE_TYPE="fake"
 export DB_PASSWORD="SUA_SENHA"
 ```
 
@@ -555,6 +560,7 @@ A suíte separa as regras de negócio das dependências externas. Mockito simula
 | `PromotionPublisherTest` | Solicitação de envio, texto completo da mensagem e propagação de exceção do Telegram. |
 | `TelegramServiceTest` | Requisição POST, `chat_id` e texto enviados, e conversão de resposta HTTP 400 em exceção de integração. |
 | `TelegramPropertiesTest` | Falha de inicialização sem token ou com chat vazio, e leitura das propriedades quando ambas estão definidas. |
+| `ProductSourceSelectionTest` | Registro do `FakeProductSource` somente com `app.source.type=fake`, e ausência dele sem a propriedade ou com outro valor. |
 | `AmazonPromoBotApplicationTests` | Carregamento do contexto Spring com `@SpringBootTest`, no perfil `test` e com valores fictícios do Telegram. |
 
 Não há testes dedicados para `PromotionController` nem para `ProductController`. A suíte também não contém teste específico para a continuidade do lote após `TelegramIntegrationException` em `PromotionServiceTest`, embora o código preveja esse comportamento. O projeto não configura JaCoCo ou outra ferramenta de cobertura.
@@ -607,7 +613,7 @@ A tabela acima descreve os testes presentes no código. Ela não representa um r
 ## Possíveis evoluções
 
 - Implementar uma `ProductSource` que consulte ofertas reais, mantendo o contrato atual.
-- Agendar o processamento, em vez de depender de chamadas manuais ao endpoint.
+- Agendar o processamento, em vez de depender de chamadas manuais ao endpoint. O `@EnableScheduling` e o componente com `@Scheduled` devem ficar condicionados a `app.source.type=real` (`@ConditionalOnProperty`), para que o agendamento nunca rode com a fonte fictícia.
 - Adicionar autenticação aos endpoints de processamento e de cadastro.
 - Gravar a `Promotion` antes do envio, ou adotar um registro de envio pendente, para evitar duplicatas em caso de falha parcial.
 - Tratar `429` do Telegram com espera e nova tentativa.
