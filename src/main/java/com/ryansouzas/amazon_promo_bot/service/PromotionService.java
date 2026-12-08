@@ -3,11 +3,11 @@ package com.ryansouzas.amazon_promo_bot.service;
 import com.ryansouzas.amazon_promo_bot.config.TelegramProperties;
 import com.ryansouzas.amazon_promo_bot.entities.Product;
 import com.ryansouzas.amazon_promo_bot.entities.Promotion;
-import com.ryansouzas.amazon_promo_bot.entities.PromotionStatus;
+import com.ryansouzas.amazon_promo_bot.entities.enums.PromotionStatus;
 import com.ryansouzas.amazon_promo_bot.repositories.ProductRepository;
 import com.ryansouzas.amazon_promo_bot.repositories.PromotionRepository;
+import com.ryansouzas.amazon_promo_bot.service.enums.PublicationResult;
 import com.ryansouzas.amazon_promo_bot.service.exceptions.InvalidProductException;
-import com.ryansouzas.amazon_promo_bot.service.exceptions.PublicationInProgressException;
 import com.ryansouzas.amazon_promo_bot.exceptions.TelegramIntegrationException;
 import com.ryansouzas.amazon_promo_bot.dto.ProductDTO;
 import com.ryansouzas.amazon_promo_bot.source.ProductSource;
@@ -43,13 +43,17 @@ public class PromotionService {
 
     private final ReentrantLock publishLock = new ReentrantLock();
 
-    public void publishPromotions(){
+    // Start of the run holding publishLock; null when no run is in progress
+    private volatile Instant runningSince;
+
+    public PublicationResult publishPromotions(){
         if (!publishLock.tryLock()) {
-            log.warn("Publication already in progress, skipping execution");
-            throw new PublicationInProgressException("Publication already in progress");
+            logSkippedExecution();
+            return PublicationResult.SKIPPED_ALREADY_RUNNING;
         }
 
         try {
+            runningSince = Instant.now();
             List<ProductDTO> products = productSource.findProducts();
             products.forEach(productDTO -> {
                 try {
@@ -91,9 +95,23 @@ public class PromotionService {
                     log.error("Unexpected error processing product {}", productDTO.externalId(), e);
                 }
             });
+            return PublicationResult.COMPLETED;
         } finally {
+            runningSince = null;
             publishLock.unlock();
         }
+    }
+
+    // Warn level on purpose: frequent skips mean the running execution is slow or stuck
+    private void logSkippedExecution() {
+        Instant startedAt = runningSince;
+        if (startedAt == null) {
+            log.warn("Publication already in progress, skipping execution");
+            return;
+        }
+        long runningForSeconds = Duration.between(startedAt, Instant.now()).toSeconds();
+        log.warn("Publication already in progress for {}s (started at {}), skipping execution",
+                runningForSeconds, startedAt);
     }
 
     private void publishAtMostOnce(Product product, ProductDTO productDTO, BigDecimal discount) {
