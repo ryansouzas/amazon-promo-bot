@@ -1,5 +1,6 @@
 package com.ryansouzas.amazon_promo_bot.entities;
 
+import com.ryansouzas.amazon_promo_bot.entities.enums.PromotionStatus;
 import jakarta.persistence.*;
 import lombok.*;
 

@@ -3,8 +3,9 @@ package com.ryansouzas.amazon_promo_bot.service;
 import com.ryansouzas.amazon_promo_bot.config.TelegramProperties;
 import com.ryansouzas.amazon_promo_bot.entities.Product;
 import com.ryansouzas.amazon_promo_bot.entities.Promotion;
-import com.ryansouzas.amazon_promo_bot.entities.PromotionStatus;
+import com.ryansouzas.amazon_promo_bot.entities.enums.PromotionStatus;
 import com.ryansouzas.amazon_promo_bot.repositories.PromotionRepository;
+import com.ryansouzas.amazon_promo_bot.service.enums.PublicationResult;
 import com.ryansouzas.amazon_promo_bot.service.exceptions.InvalidProductException;
 import com.ryansouzas.amazon_promo_bot.dto.ProductDTO;
 import com.ryansouzas.amazon_promo_bot.source.ProductSource;
@@ -143,6 +144,36 @@ class PromotionServiceTest {
         verify(productService).syncProduct(validProductDTO);
 
         verify(promotionRepository, times(2)).save(any(Promotion.class));
+    }
+
+    @Test
+    void shouldReturnCompletedWhenRunFinishes() {
+
+        when(productSource.findProducts())
+                .thenReturn(List.of(validProductDTO));
+
+        when(productService.syncProduct(validProductDTO))
+                .thenReturn(storedProduct);
+
+        when(promotionEvaluator.isPromotion(validProductDTO))
+                .thenReturn(true);
+
+        when(promotionEvaluator.calculateDiscount(validProductDTO))
+                .thenReturn(DISCOUNT);
+
+        when(telegramProperties.chatId())
+                .thenReturn("123456");
+
+        when(promotionRepository.findFirstByProductIdAndTelegramChatIdAndStatusInOrderByPublishedAtDesc(
+                storedProduct.getId(),
+                "123456",
+                BLOCKING))
+                .thenReturn(Optional.empty());
+
+        PublicationResult result = promotionService.publishPromotions();
+
+        assertEquals(PublicationResult.COMPLETED, result);
+        verify(promotionPublisher).publish(validProductDTO, DISCOUNT);
     }
 
     @Test
@@ -517,6 +548,31 @@ class PromotionServiceTest {
         }
 
         verify(productSource, times(1)).findProducts();
+    }
+
+    @Test
+    void shouldReleaseLockWhenProductSourceFailsSoNextRunCompletes() throws Exception {
+
+        when(productSource.findProducts())
+                .thenThrow(new RuntimeException("source unavailable"))
+                .thenReturn(List.of());
+
+        assertThrows(RuntimeException.class,
+                () -> promotionService.publishPromotions());
+
+        // Second run on another thread: ReentrantLock lets the same thread re-acquire it,
+        // so only another thread (like the next HTTP request or scheduler run) would be
+        // skipped forever if the lock were not released in finally
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<PublicationResult> secondRun = executor.submit(() -> promotionService.publishPromotions());
+
+            assertEquals(PublicationResult.COMPLETED, secondRun.get(5, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+
+        verify(productSource, times(2)).findProducts();
     }
 
     // ---------- (b) per-product error isolation ----------

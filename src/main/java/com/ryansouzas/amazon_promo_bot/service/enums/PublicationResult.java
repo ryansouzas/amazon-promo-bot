@@ -1,4 +1,4 @@
-package com.ryansouzas.amazon_promo_bot.service;
+package com.ryansouzas.amazon_promo_bot.service.enums;
 
 public enum PublicationResult {
     COMPLETED,

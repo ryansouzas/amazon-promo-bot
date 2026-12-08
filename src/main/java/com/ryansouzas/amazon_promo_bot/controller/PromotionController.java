@@ -1,7 +1,7 @@
 package com.ryansouzas.amazon_promo_bot.controller;
 
 import com.ryansouzas.amazon_promo_bot.service.PromotionService;
-import com.ryansouzas.amazon_promo_bot.service.PublicationResult;
+import com.ryansouzas.amazon_promo_bot.service.enums.PublicationResult;
 import com.ryansouzas.amazon_promo_bot.service.exceptions.PublicationInProgressException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

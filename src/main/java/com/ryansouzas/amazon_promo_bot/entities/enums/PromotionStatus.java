@@ -1,4 +1,4 @@
-package com.ryansouzas.amazon_promo_bot.entities;
+package com.ryansouzas.amazon_promo_bot.entities.enums;
 
 public enum PromotionStatus {
     PENDING,
