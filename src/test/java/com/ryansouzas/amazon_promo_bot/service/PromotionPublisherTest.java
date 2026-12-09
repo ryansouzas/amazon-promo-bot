@@ -87,8 +87,7 @@ public class PromotionPublisherTest {
 
         TelegramIntegrationException expectedException =
                 new TelegramIntegrationException(
-                        "Failed to communicate with Telegram",
-                        new RuntimeException("Connection failed")
+                        "Failed to communicate with Telegram"
                 );
 
         doThrow(expectedException)
