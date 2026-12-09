@@ -303,11 +303,13 @@ Sem perfil, `application.properties` exige `DB_URL` (`spring.datasource.url=${DB
 | `TELEGRAM_BOT_TOKEN` | Todos | Sem padrão (obrigatória: a aplicação não sobe sem ela) | Token do bot, usado em `telegram.bot.token`. |
 | `TELEGRAM_CHAT_ID` | Todos | Sem padrão (obrigatória: a aplicação não sobe sem ela) | Chat de destino, usado em `telegram.bot.chat-id`. |
 | `APP_SOURCE_TYPE` | `dev` | Sem padrão (obrigatória: a aplicação não sobe sem ela). No perfil `test`, já é `fake` | Fonte de produtos, usada em `app.source.type`. Hoje o único valor aceito é `fake`. |
+| `HTTP_CONNECT_TIMEOUT` | Todos | `5s` | Timeout de conexão dos clientes HTTP de saída (Telegram e fontes de produtos), usado em `spring.http.clients.connect-timeout`. |
+| `HTTP_READ_TIMEOUT` | Todos | `10s` | Timeout de leitura dos clientes HTTP de saída, usado em `spring.http.clients.read-timeout`. Evita que uma chamada travada segure o lock da publicação. |
 | `DB_URL` | `dev` | `jdbc:postgresql://localhost:5432/amazon_promo_bot` | URL JDBC do PostgreSQL. |
 | `DB_USERNAME` | `dev` | `postgres` | Usuário do banco. |
 | `DB_PASSWORD` | `dev` | Sem padrão (obrigatória) | Senha do banco. |
 
-As variáveis de banco são referenciadas somente em `application-dev.properties`. `application.properties` define o nome da aplicação, o perfil ativo, a exigência de `DB_URL` quando nenhum perfil define o banco, as credenciais HTTP Basic, as propriedades do Telegram e a fonte de produtos (`app.source.type`), válidas para todos os perfis.
+As variáveis de banco são referenciadas somente em `application-dev.properties`. `application.properties` define o nome da aplicação, o perfil ativo, a exigência de `DB_URL` quando nenhum perfil define o banco, as credenciais HTTP Basic, as propriedades do Telegram, a fonte de produtos (`app.source.type`) e os timeouts dos clientes HTTP, válidas para todos os perfis.
 
 Com um valor de `APP_SOURCE_TYPE` sem implementação correspondente (por exemplo, `real`), nenhuma `ProductSource` é registrada e a aplicação não sobe (`PromotionService required a bean of type 'ProductSource' that could not be found`).
 
