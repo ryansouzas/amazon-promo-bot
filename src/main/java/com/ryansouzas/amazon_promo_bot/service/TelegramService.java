@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Service
@@ -41,14 +42,21 @@ public class TelegramService {
                     .toBodilessEntity();
             log.info("Sent message to telegram");
 
-        } catch (RestClientException e) {
+        } catch (RestClientResponseException e) {
 
-            log.error(
-                    "Failed to send message to telegram {}",
-                    e.getClass().getSimpleName());
+            // Never keep the original exception as cause: messages of RestClientException
+            // can contain the request URL, and the URL contains the bot token.
+            log.error("Telegram returned HTTP {}", e.getStatusCode().value());
 
             throw new TelegramIntegrationException(
-                    "Failed to comunicate with Telegram", e);
+                    "Telegram returned HTTP " + e.getStatusCode().value());
+
+        } catch (RestClientException e) {
+
+            log.error("Failed to communicate with Telegram: {}", e.getClass().getSimpleName());
+
+            throw new TelegramIntegrationException(
+                    "Failed to communicate with Telegram: " + e.getClass().getSimpleName());
         }
     }
 

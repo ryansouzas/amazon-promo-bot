@@ -8,7 +8,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.io.IOException;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
@@ -93,6 +98,42 @@ public class TelegramServiceTest {
                 .andRespond(withBadRequest());
 
         assertThrows(TelegramIntegrationException.class, () -> telegramService.sendMessage(MESSAGE));
+
+        mockServer.verify();
+    }
+
+    @Test
+    void shouldNotExposeTokenWhenTelegramReturnsErrorStatus() {
+        mockServer.expect(requestTo("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withBadRequest());
+
+        TelegramIntegrationException exception = assertThrows(
+                TelegramIntegrationException.class,
+                () -> telegramService.sendMessage(MESSAGE));
+
+        assertNull(exception.getCause());
+        assertEquals("Telegram returned HTTP 400", exception.getMessage());
+
+        mockServer.verify();
+    }
+
+    @Test
+    void shouldNotExposeTokenWhenCommunicationFails() {
+        // The RestClient wraps the I/O error in a ResourceAccessException whose
+        // message contains the request URL, and therefore the bot token
+        mockServer.expect(requestTo("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(request -> {
+                    throw new IOException("Connection reset");
+                });
+
+        TelegramIntegrationException exception = assertThrows(
+                TelegramIntegrationException.class,
+                () -> telegramService.sendMessage(MESSAGE));
+
+        assertNull(exception.getCause());
+        assertFalse(exception.getMessage().contains(BOT_TOKEN));
 
         mockServer.verify();
     }
